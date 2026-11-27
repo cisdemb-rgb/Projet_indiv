@@ -12,13 +12,13 @@ from src.chargeur_csv import COLONNES_tous, valider_csv
 
 # Fichier téléchargé de la NASA Exoplanet Archive (table PSCompPars)
 FICHIER_NASA = "donnees/nasa_exoplanetes.csv"
-FICHIER_SORTIE = "donnees/systemes_nasa.csv"
+FICHIER_SORTIE = "donnees/systemes_nasa2.csv"
 
 # Nom de l'étoile dans le fichier de la NASA → nom affiché dans l'application
 SYSTEMES_CHOISIS = {
     "TRAPPIST-1": "TRAPPIST-1",
     "KOI-351": "Kepler-90",  # Kepler-90 porte encore son ancien nom de catalogue dans le fichier
-    "47 UMa": "47 UMa",
+    "47 UMa": "47 UMa", 
 
 }
 MASSE_SOLEIL_EN_TERRES = 332946.0487  # 1 masse solaire = 332 946 masses terrestres
@@ -156,9 +156,17 @@ def verifier_systemes(df):
         ValueError: Si le DataFrame n'est pas conforme.
     """
     erreurs = []
+    indices_a_supprimer = set()
+
     for nom, astre in df.groupby("systeme"):
-        for erreur in valider_csv(astre.drop(columns=["systeme"], inplace=False)):  # on ne valide pas la colonne "systeme" valider_csv peut pas encore le gerer
-            erreurs.append(f"Système {nom} : {erreur}")
+        erreurs_astre = valider_csv(astre.drop(columns=["systeme"], inplace=False))  # on ne valide pas la colonne "systeme" valider_csv peut pas encore le gerer
+        if erreurs_astre:
+            indices_a_supprimer.update(astre.index)
+            for erreur in erreurs_astre:
+                erreurs.append(f"Système {nom} : {erreur}")
+
+    if indices_a_supprimer:
+        df.drop(index=list(indices_a_supprimer), inplace=True)
 
     if erreurs:
         raise ValueError("Erreurs trouvées dans les systèmes :\n" + "\n".join(erreurs))
@@ -181,8 +189,13 @@ def ecrire_systemes(df, chemin):
 if __name__ == "__main__":
   df_naza = lire_fichier_nasa(FICHIER_NASA)
   print(f"Fichier de la NASA lu : {len(df_naza)} planètes trouvées.")
+  temporaire_SYSTEMES_CHOISIS:set = set(df_naza["hostname"])
 
+  print(f"Systèmes choisis : {len(temporaire_SYSTEMES_CHOISIS)} planètes conservées.")
+
+  SYSTEMES_CHOISIS={nom: nom for nom in temporaire_SYSTEMES_CHOISIS}  # On garde tous les systèmes du fichier de la NASA
   df_selection = selectionner_systemes(df_naza, SYSTEMES_CHOISIS)
+
   #print(f"Systèmes choisis : {len(df_selection)} planètes conservées.")
   #print(df_selection[["systeme", "pl_name", "hostname"]])  # test: Affiche les colonnes utiles
   etoiles = creer_etoiles(df_selection) 
