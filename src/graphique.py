@@ -274,12 +274,12 @@ class VueGraphique(ctk.CTkFrame):
 class DetailsObjet(ctk.CTkFrame):
     """
     Panneau de droite(vertion Demba) :choix d'un astre ou d'un projectile, ses informations,
-    le bouton « Modifier… » et le bouton d'export de trajectoire.
+    le bouton « Modifier… » et le bouton d'export de trajectoire et  le bouton supprimer.
     """
 
     INFOS = ("Type", "Masse (MT)", "Taille", "Distance (UA)", "Période (jours)", "État")
 
-    def __init__(self, master, exporter=None, modifier=None):
+    def __init__(self, master, exporter=None, modifier=None, supprimer=None):
         super().__init__(master)
         self.objets = {} # nom -> objet (Astre ou Projectile)
 
@@ -297,8 +297,10 @@ class DetailsObjet(ctk.CTkFrame):
 
         derniere = len(self.INFOS) + 2
         bouton(self, "Modifier…", modifier).grid(row=derniere, column=0, columnspan=2, padx=12, pady=(12, 4))
-        bouton(self, "Exporter la trajectoire…", exporter
+        bouton(self, "Supprimer", supprimer, couleur="red"
                ).grid(row=derniere + 1, column=0, columnspan=2, padx=12, pady=4)
+        bouton(self, "Exporter la trajectoire…", exporter
+               ).grid(row=derniere + 2, column=0, columnspan=2, padx=12, pady=4)
 
     def afficher(self, astres=(), projectiles=(), infos=None):
         """
@@ -553,7 +555,7 @@ class FenetreSimulateur(ctk.CTk):
         self.gestionnaire = GestionnaireObjets(self)
         self.vue = VueGraphique(self)
        # demba : exporter,modifier la trajectoire du projectile choisi
-        self.details = DetailsObjet(self, exporter=self.exporter_trajectoire, modifier= self.ouvrir_modification) 
+        self.details = DetailsObjet(self, exporter=self.exporter_trajectoire, modifier= self.ouvrir_modification, supprimer= self.supprimer_objet) 
         self.barre_controle = BarreControle(self)
 
         # sticky="nsew" : le panneau s'étire dans sa case ; columnspan=3 : la barre prend les 3 colonnes
@@ -705,7 +707,30 @@ class FenetreSimulateur(ctk.CTk):
         self.simulateur.recalculer() # Recalculer les trajectoires comme la masse a changé et affecte la gravité
         self.afficher(*self.simulateur.astres_et_projectiles, self.cache["nom_fichier"], self.barre_controle.t)
         return None
+    def supprimer_objet(self):
+        """ Demba : Supprime l'objet choisi de la simulation et recalcule les trajectoires apret confirmation."""
+        objet = self.details.objet_choisi()
+        if objet is None:
+            messagebox.showinfo("Modifier", "Aucun objet choisi: ouvrez un fichier CSV contenant des astres.", parent=self)
+            return       
+
+        # Je ne veux pas qu'un astre qui ait une lune soit sur elle.
+        lunes = [astre.nom for astre in self.simulateur.astres if astre.parent is objet]
+        if lunes:
+            messagebox.showwarning ("Suppression impossible",f"Supprimez d'abord les lunes de « {objet.nom} » ")
+            return
     
+        # Demande confirmation avant de supprimer avec messagebox.askyesno : https://docs.python.org/3/library/dialog.html#tkinter.messagebox.askyesno
+        if not messagebox.askyesno("Supprimer", f"Voulez-vous vraiment supprimer « {objet.nom} » ?"):
+            return
+
+        if isinstance(objet, Astre):
+            self.simulateur.astres.remove(objet)
+        elif isinstance(objet, Projectile):
+            self.simulateur.projectiles.remove(objet)
+        self.simulateur.recalculer() # Recalculer les trajectoires comme la masse a changé et affecte la gravité
+        self.afficher(*self.simulateur.astres_et_projectiles, self.cache["nom_fichier"], self.barre_controle.t) # Afficher les objets mis à jour
+        
     def exporter_trajectoire(self):
         """Écrit la trajectoire du projectile choisi dans un CSV : une ligne par jour (t, x, y, vx, vy)."""
         nom = self.details.choix.get()
