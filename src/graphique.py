@@ -296,6 +296,7 @@ class DetailsObjet(ctk.CTkFrame):
             self.valeurs[nom].grid(row=ligne, column=1, padx=12, sticky="w")
 
         derniere = len(self.INFOS) + 2
+
         bouton(self, "Modifier…", modifier).grid(row=derniere, column=0, columnspan=2, padx=12, pady=(12, 4))
         bouton(self, "Supprimer", supprimer, couleur="red"
                ).grid(row=derniere + 1, column=0, columnspan=2, padx=12, pady=4)
@@ -305,7 +306,6 @@ class DetailsObjet(ctk.CTkFrame):
     def afficher(self, astres=(), projectiles=(), infos=None):
         """
         Remplit la liste avec tous les objets et montre les informations de l'objet choisi
-        et les valeurs (« — » si une valeur manque)
 
         : astres: Les AstreFixe de la simulation
         : projectiles: Les Projectile de la simulation
@@ -711,7 +711,7 @@ class FenetreSimulateur(ctk.CTk):
         """ Demba : Supprime l'objet choisi de la simulation et recalcule les trajectoires apret confirmation."""
         objet = self.details.objet_choisi()
         if objet is None:
-            messagebox.showinfo("Modifier", "Aucun objet choisi: ouvrez un fichier CSV contenant des astres.", parent=self)
+            messagebox.showinfo("Supprimer", "Aucun objet choisi: ouvrez un fichier CSV contenant des astres.", parent=self)
             return       
 
         # Je ne veux pas qu'un astre qui ait une lune soit sur elle.
@@ -721,13 +721,14 @@ class FenetreSimulateur(ctk.CTk):
             return
     
         # Demande confirmation avant de supprimer avec messagebox.askyesno : https://docs.python.org/3/library/dialog.html#tkinter.messagebox.askyesno
-        if not messagebox.askyesno("Supprimer", f"Voulez-vous vraiment supprimer « {objet.nom} » ?"):
+        if not messagebox.askyesno("Supprimer", f"Voulez-vous vraiment supprimer « {objet.nom} » ?", parent=self):
             return
 
-        if isinstance(objet, Astre):
+        if isinstance(objet, AstreFixe):
             self.simulateur.astres.remove(objet)
         elif isinstance(objet, Projectile):
             self.simulateur.projectiles.remove(objet)
+
         self.simulateur.recalculer() # Recalculer les trajectoires comme la masse a changé et affecte la gravité
         self.afficher(*self.simulateur.astres_et_projectiles, self.cache["nom_fichier"], self.barre_controle.t) # Afficher les objets mis à jour
         
